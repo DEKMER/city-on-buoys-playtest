@@ -1,20 +1,30 @@
 'use strict';
 const scope=self.registration.scope;
 const prefix='buoys.'+new URL(scope).pathname+'.';
-const version=prefix+'508b135778f6';
+const version=prefix+'29e4d75e339b';
 const shell=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
-const content=["./Build/508b135778f6/Web.loader.js","./Build/508b135778f6/Web.data.unityweb","./Build/508b135778f6/Web.framework.js.unityweb","./Build/508b135778f6/Web.wasm.unityweb"];
+const content=["./Build/29e4d75e339b/Web.loader.js","./Build/29e4d75e339b/Web.data.unityweb","./Build/29e4d75e339b/Web.framework.js.unityweb","./Build/29e4d75e339b/Web.wasm.unityweb"];
 const allowed=new Set([...content,...shell].map(href=>new URL(href,scope).href));
 const start=new URL('index.html',scope).href;
+async function complete(cache) {
+  const keys=await cache.keys();
+  return keys.length===allowed.size && keys.every(request=>allowed.has(request.url));
+}
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
+    // In WebKit, retrying addAll on a failed installation can silently leave its cache empty.
+    // Recreate only this incomplete candidate. Keep the previous playable release and user data.
+    if(await caches.has(version) && !(await complete(await caches.open(version)))) {
+      await caches.delete(version);
+    }
     const cache=await caches.open(version);
     await cache.addAll(shell.map(file=>new Request(new URL(file,scope),{cache:'reload'})));
     // Preserve a complete previous release if a later download is interrupted.
     const page=await cache.match(start);
-    if(!(await page.text()).includes('content="508b135778f6"')) throw Error('Incomplete release on host');
+    if(!page || !(await page.text()).includes('content="29e4d75e339b"')) throw Error('Incomplete release on host');
     if(self.registration.active) {
       await cache.addAll(content.map(file=>new URL(file,scope).href));
+      if(!(await complete(cache))) throw Error('Incomplete player cache');
       await self.skipWaiting();
     }
   })());
@@ -35,7 +45,7 @@ self.addEventListener('activate',event=>{
 });
 // Complete the initial cache if the game started before the worker was ready.
 self.addEventListener('message',event=>{
-  if(event.data!=='complete:508b135778f6') return;
+  if(event.data!=='complete:29e4d75e339b') return;
   event.waitUntil((async()=>{
     const cache=await caches.open(version);
     for(const file of content) {
