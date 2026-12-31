@@ -1,9 +1,9 @@
 'use strict';
 const scope=self.registration.scope;
 const prefix='buoys.'+new URL(scope).pathname+'.';
-const version=prefix+'3aceeabc8772';
+const version=prefix+'e0d434c49142';
 const shell=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
-const content=["./Build/3aceeabc8772/Web.loader.js","./Build/3aceeabc8772/Web.data.unityweb","./Build/3aceeabc8772/Web.framework.js.unityweb","./Build/3aceeabc8772/Web.wasm.unityweb"];
+const content=["./Build/e0d434c49142/Web.loader.js","./Build/e0d434c49142/Web.data.unityweb","./Build/e0d434c49142/Web.framework.js.unityweb","./Build/e0d434c49142/Web.wasm.unityweb"];
 const allowed=new Set([...content,...shell].map(href=>new URL(href,scope).href));
 const start=new URL('index.html',scope).href;
 self.addEventListener('install',event=>{
@@ -12,7 +12,7 @@ self.addEventListener('install',event=>{
     await cache.addAll(shell.map(file=>new Request(new URL(file,scope),{cache:'reload'})));
     // Preserve a complete previous release if a later download is interrupted.
     const page=await cache.match(start);
-    if(!(await page.text()).includes('content="3aceeabc8772"')) throw Error('Incomplete release on host');
+    if(!(await page.text()).includes('content="e0d434c49142"')) throw Error('Incomplete release on host');
     if(self.registration.active) {
       await cache.addAll(content.map(file=>new URL(file,scope).href));
       await self.skipWaiting();
@@ -35,7 +35,7 @@ self.addEventListener('activate',event=>{
 });
 // Complete the initial cache if the game started before the worker was ready.
 self.addEventListener('message',event=>{
-  if(event.data!=='complete:3aceeabc8772') return;
+  if(event.data!=='complete:e0d434c49142') return;
   event.waitUntil((async()=>{
     const cache=await caches.open(version);
     for(const file of content) {

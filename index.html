@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="3aceeabc8772">
+  <meta name="release" content="e0d434c49142">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,11 +19,18 @@
     :root { color: #fff2d6; background: #102f3a; font-family: system-ui,-apple-system,sans-serif; }
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
-    body { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    @media (orientation:portrait) { html { background: linear-gradient(#102f3a 38%,#f1e9d7 74%); } }
+    body { display: flex; align-items: flex-start; justify-content: center;
       touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
       -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-    main { width: 100%; height: 100%; max-width: 62vh; max-width: 62dvh; position: relative; isolation: isolate; }
+    main { width: 100%; height: 100%; height: 100dvh; max-height:var(--window-height,100dvh);
+      position: relative; isolation: isolate; }
+    @media (pointer:fine) and (orientation:landscape) { main { max-width: 62vh; max-width: 62dvh; } }
+    @media (display-mode:standalone) and (orientation:portrait) { html { min-height: 100lvh; } }
+    /* The game fills the screen. Only the controls need the four insets. */
+    #safe { position:absolute; pointer-events:none; visibility:hidden;
+      inset: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px)
+             env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); }
     canvas { display: block; width: 100%; height: 100%; border: 0; outline: 0; touch-action: none; }
     #cover { position: absolute; inset: 0; background: #102f3a; text-align: center; overflow: hidden;
       display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 1;
@@ -51,6 +58,7 @@
 </head>
 <body>
   <main>
+    <div id="safe" aria-hidden="true"></div>
     <canvas id="game" tabindex="0" width="540" height="960" aria-label="Город на буйках. Выберите действие, затем смахните вверх."></canvas>
     <div id="cover">
       <img src="./icon-512.png" width="512" height="512" style="height:auto" alt="">
@@ -69,9 +77,33 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/3aceeabc8772/Web.loader.js","data":"./Build/3aceeabc8772/Web.data.unityweb","framework":"./Build/3aceeabc8772/Web.framework.js.unityweb","wasm":"./Build/3aceeabc8772/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/e0d434c49142/Web.loader.js","data":"./Build/e0d434c49142/Web.data.unityweb","framework":"./Build/e0d434c49142/Web.framework.js.unityweb","wasm":"./Build/e0d434c49142/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
+    const safe = document.getElementById('safe');
+    function updateInsets() {
+      // Home Screen web apps can report a layout taller than their visible
+      // window. Start the incoming page exactly at the visible bottom edge.
+      const view = window.visualViewport;
+      const h = view && Math.abs(view.scale-1)<.01 ? view.height : window.innerHeight;
+      if (h > 0) document.documentElement.style.setProperty('--window-height',h+'px');
+      const screenBox = canvas.getBoundingClientRect(), box = safe.getBoundingClientRect();
+      if (!screenBox.width || !screenBox.height) return;
+      const top = Math.max(0,box.top-screenBox.top);
+      canvas.buoysInsets = [
+        Math.max(0,box.left-screenBox.left) / screenBox.width,
+        Math.max(0,screenBox.bottom-box.bottom) / screenBox.height,
+        Math.max(0,screenBox.right-box.right) / screenBox.width,
+        (top > 0 ? top + 7 : 0) / screenBox.height
+      ];
+    }
+    const layout = new ResizeObserver(updateInsets);
+    layout.observe(safe);
+    layout.observe(canvas);
+    window.addEventListener('pageshow',updateInsets);
+    window.addEventListener('resize',updateInsets);
+    window.visualViewport?.addEventListener('resize',updateInsets);
+    updateInsets();
 
     function panic(message, error) {
       if (failed) return;
@@ -141,7 +173,7 @@
           canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
         });
       }
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:3aceeabc8772')).catch(()=>{});
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:e0d434c49142')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';
