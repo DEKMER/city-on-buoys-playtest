@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102f3a">
+  <meta name="release" content="c37481b29812">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="На буйках">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Город на буйках</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    :root { color: #fff2d6; background: #102f3a; font-family: system-ui,-apple-system,sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+      -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+    main { width: 100%; height: 100%; max-width: 62vh; max-width: 62dvh; position: relative; isolation: isolate; }
+    canvas { display: block; width: 100%; height: 100%; border: 0; outline: 0; touch-action: none; }
+    #cover { position: absolute; inset: 0; background: #102f3a; text-align: center; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 1;
+      transition: opacity 270ms ease; }
+    #cover[hidden], [hidden] { display: none; }
+    #cover.ready { opacity: 0; pointer-events: none; }
+    #cover img { width: 100%; aspect-ratio: 1; object-fit: cover; flex: 0 1 auto;
+      mask-image: linear-gradient(transparent,#000 13%,#000 80%,transparent);
+      -webkit-mask-image: linear-gradient(transparent,#000 13%,#000 80%,transparent); }
+    h1 { position: relative; margin: -5% 0 4.5%; font-family: Georgia,'Times New Roman',serif;
+      font-size: clamp(26px,min(9vw,5.15vh),52px); font-weight: 600; line-height: 1.07; }
+    #rail { width: 64%; height: 3px; background: #385b61; margin: 2vh 0; }
+    #fill { width: 100%; height: 100%; background: #edb244; transform-origin: left; transform: scaleX(.02);
+      transition: transform 140ms linear; }
+    #status { color: #d2e7dd; font-size: clamp(14px,2.1vh,18px); min-height: 1.55em; margin: 0 5%; }
+    #again { color: #102f3a; background: #fff2d6; font: inherit; font-weight: 600; min-height: 48px;
+      border: 0; padding: .7em 1.6em; margin-top: 1em; }
+    #rotate { display: none; }
+    @media (orientation: landscape) and (pointer:coarse) and (max-height:600px) {
+      #rotate { display: grid; position: fixed; inset: 0; background: #102f3a;
+        place-items: center; padding: 12vw; text-align:center; font-size:22px; font-family:Georgia,serif; }
+    }
+    @media (prefers-reduced-motion: reduce) { #cover, #fill { transition: none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="game" tabindex="0" width="540" height="960" aria-label="Город на буйках. Выберите действие, затем смахните вверх."></canvas>
+    <div id="cover">
+      <img src="./icon-512.png" width="512" height="512" style="height:auto" alt="">
+      <h1>Город на буйках</h1>
+      <div id="rail"><div id="fill"></div></div>
+      <p id="status" role="status">Загрузка…</p>
+      <button id="again" hidden>Попробовать снова</button>
+    </div>
+  </main>
+  <div id="rotate">Поверните телефон вертикально</div>
+  <noscript>Для игры включите JavaScript в настройках браузера.</noscript>
+  <script>
+    'use strict';
+    const canvas = document.getElementById('game');
+    const cover = document.getElementById('cover');
+    const label = document.getElementById('status');
+    const retry = document.getElementById('again');
+    const fill = document.getElementById('fill');
+    const urls = {"loader":"./Build/c37481b29812/Web.loader.js","data":"./Build/c37481b29812/Web.data.unityweb","framework":"./Build/c37481b29812/Web.framework.js.unityweb","wasm":"./Build/c37481b29812/Web.wasm.unityweb"};
+    const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
+    let player, suspended = false, failed = false;
+
+    function panic(message, error) {
+      if (failed) return;
+      failed = true;
+      console.error('[Buoys]',message,error || '');
+      cover.hidden = false;
+      cover.classList.remove('ready');
+      document.getElementById('rail').hidden = true;
+      label.textContent = message;
+      retry.hidden = false;
+    }
+    retry.onclick = () => location.reload();
+    canvas.addEventListener('contextmenu', event => event.preventDefault());
+    canvas.addEventListener('webglcontextlost', () => panic('Графика приостановлена. Откройте игру заново.'));
+    function visibility(event) {
+      const next = document.hidden || sideways.matches || (event && event.type === 'pagehide') || false;
+      if (!player || suspended === next) return;
+      suspended = next;
+      player.SendMessage('Voyage','WebVisibility',next ? 1 : 0);
+    }
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',visibility);
+    window.addEventListener('pageshow',visibility);
+    sideways.addEventListener('change',visibility);
+
+    async function offline() {
+      if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+      // Registration is best-effort. A browser with storage disabled can play online.
+      await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller) await new Promise(resolve =>
+        navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+    }
+    async function boot() {
+      if (!window.WebAssembly || !window.WebGL2RenderingContext) {
+        panic('Для игры нужен браузер с WebGL 2. Обновите Safari и попробуйте снова.');
+        return;
+      }
+      const registered = offline().catch(e=>console.warn('Offline cache unavailable', e));
+      await Promise.race([registered,
+        new Promise(resolve => setTimeout(resolve,2200))]);
+      const script = document.createElement('script');
+      script.src = urls.loader;
+      await new Promise((resolve,reject) => {
+        script.onload = resolve;
+        script.onerror = reject;
+        document.body.appendChild(script);
+      });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2, 930 / Math.max(1, canvas.clientWidth));
+      const config = { dataUrl:urls.data, frameworkUrl:urls.framework, codeUrl:urls.wasm,
+        streamingAssetsUrl:'./StreamingAssets', productName:'City on Buoys', companyName:'Pantheon Studio',
+        productVersion:'0.1.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
+        showBanner:(message,type) => {
+          if(type === 'error') panic('Игра не запустилась. Закройте другие вкладки и попробуйте снова.',message);
+          else console.warn(message);
+        }
+      };
+      player = await createUnityInstance(canvas, config, p => {
+        fill.style.transform = 'scaleX('+Math.max(.02,p)+')';
+        label.textContent = p > .91 ? 'Готовим причал…' : 'Загрузка · '+Math.floor(p*100)+'%';
+      });
+      if (failed) return;
+      if (!canvas.hasAttribute('data-playing')) {
+        label.textContent = 'Готовим причал…';
+        await new Promise((resolve,reject) => {
+          const timer = setTimeout(() => reject(Error('Game not ready')), 60000);
+          canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
+        });
+      }
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:c37481b29812')).catch(()=>{});
+      visibility();
+      canvas.focus({preventScroll:true});
+      document.documentElement.dataset.loaded = '1';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (failed) return;
+        cover.classList.add('ready');
+        setTimeout(() => { if (!failed) cover.hidden = true; }, 300);
+      }));
+    }
+    boot().catch(e => panic(navigator.onLine ? 'Загрузка прервалась. Попробуйте ещё раз.' :
+      'Для первой загрузки подключитесь к интернету.', e));
+  </script>
+</body>
+</html>

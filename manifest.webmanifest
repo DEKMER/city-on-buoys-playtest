@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
+  "lang": "ru",
+  "name": "Город на буйках",
+  "short_name": "На буйках",
+  "description": "Привязать лодку или отпустить её по течению? Игра о выживании в затопленном городе.",
+  "theme_color": "#102f3a",
+  "background_color": "#102f3a",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
