@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="6b5025286b5e">
+  <meta name="release" content="340bce21ad26">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,7 +79,7 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/6b5025286b5e/Web.loader.js","data":"./Build/6b5025286b5e/Web.data.unityweb","framework":"./Build/6b5025286b5e/Web.framework.js.unityweb","wasm":"./Build/6b5025286b5e/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/340bce21ad26/Web.loader.js","data":"./Build/340bce21ad26/Web.data.unityweb","framework":"./Build/340bce21ad26/Web.framework.js.unityweb","wasm":"./Build/340bce21ad26/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
     const safe = document.getElementById('safe');
@@ -107,6 +107,21 @@
     window.visualViewport?.addEventListener('resize',updateInsets);
     updateInsets();
 
+    // The optional native canvas changes only the output and UI. Reserve the
+    // height of the full screen in case the browser's toolbars collapse.
+    const nativeRequested = new URLSearchParams(location.search).get('native') === '1';
+    function outputDensity() {
+      const density = window.devicePixelRatio || 1;
+      const width = Math.max(1,canvas.clientWidth);
+      const height = Math.max(1,canvas.clientHeight,window.innerHeight,window.screen.height);
+      const safeDensity = Math.min(density,2,930/width);
+      const pixels = Math.ceil(width*density)*Math.ceil(height*density);
+      const native = nativeRequested && density>safeDensity && pixels<=3200000;
+      canvas.buoysOutput = native ? 'native' : 'safe';
+      canvas.buoysK = native ? safeDensity/density : 1;
+      return native ? density : safeDensity;
+    }
+
     // In-memory breadcrumbs survive a lost WebGL context, even when the
     // player can no longer open the pause menu. No upload or tracking.
     const trail = [];
@@ -129,9 +144,11 @@
         if (typeof player?.GetMemoryInfo==='function') memory=JSON.stringify(player.GetMemoryInfo());
       } catch (_) { /* Context may have been lost. Keep the rest of the report. */ }
       const meta = [
-        'Build 6b5025286b5e | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
+        'Build 340bce21ad26 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
         'Viewport '+innerWidth+'x'+innerHeight+' DPR '+devicePixelRatio+
         ' buffer '+canvas.width+'x'+canvas.height+' | online '+navigator.onLine,
+        'Output '+(canvas.buoysOutput||'safe')+' k='+(canvas.buoysK||1).toFixed(6)+
+        ' | native requested '+nativeRequested,
         'WebAssembly heap '+(heapBytes||'n/a')+' bytes | Memory '+memory
       ];
       const lines = [content,meta.join('\n'),'Last browser events',...trail.filter(x=>!content.includes(x))];
@@ -210,7 +227,7 @@
         script.onerror = reject;
         document.body.appendChild(script);
       });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2, 930 / Math.max(1, canvas.clientWidth));
+      const dpr = outputDensity();
       const config = { dataUrl:urls.data, frameworkUrl:urls.framework, codeUrl:urls.wasm,
         streamingAssetsUrl:'./StreamingAssets', productName:'City on Buoys', companyName:'Pantheon Studio',
         productVersion:'0.2.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
@@ -231,7 +248,7 @@
           canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
         });
       }
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:6b5025286b5e')).catch(()=>{});
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:340bce21ad26')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';
