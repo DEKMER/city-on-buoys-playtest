@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="1500fd164f3f">
+  <meta name="release" content="50b8570b7c88">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,7 +79,7 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/1500fd164f3f/Web.loader.js","data":"./Build/1500fd164f3f/Web.data.unityweb","framework":"./Build/1500fd164f3f/Web.framework.js.unityweb","wasm":"./Build/1500fd164f3f/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/50b8570b7c88/Web.loader.js","data":"./Build/50b8570b7c88/Web.data.unityweb","framework":"./Build/50b8570b7c88/Web.framework.js.unityweb","wasm":"./Build/50b8570b7c88/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
     const safe = document.getElementById('safe');
@@ -144,7 +144,7 @@
         if (typeof player?.GetMemoryInfo==='function') memory=JSON.stringify(player.GetMemoryInfo());
       } catch (_) { /* Context may have been lost. Keep the rest of the report. */ }
       const meta = [
-        'Build 1500fd164f3f | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
+        'Build 50b8570b7c88 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
         'Viewport '+innerWidth+'x'+innerHeight+' DPR '+devicePixelRatio+
         ' buffer '+canvas.width+'x'+canvas.height+' | online '+navigator.onLine,
         'Output '+(canvas.buoysOutput||'safe')+' k='+(canvas.buoysK||1).toFixed(6)+
@@ -257,7 +257,7 @@
           canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
         });
       }
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:1500fd164f3f')).catch(()=>{});
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:50b8570b7c88')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';
