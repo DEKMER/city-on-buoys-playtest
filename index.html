@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="d678df8b605f">
+  <meta name="release" content="6b5025286b5e">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,7 +47,7 @@
     #fill { width: 100%; height: 100%; background: #edb244; transform-origin: left; transform: scaleX(.02);
       transition: transform 140ms linear; }
     #status { color: #d2e7dd; font-size: clamp(14px,2.1vh,18px); min-height: 1.55em; margin: 0 5%; }
-    #again { color: #102f3a; background: #fff2d6; font: inherit; font-weight: 600; min-height: 48px;
+    #again, #report-error { color: #102f3a; background: #fff2d6; font: inherit; font-weight: 600; min-height: 48px;
       border: 0; padding: .7em 1.6em; margin-top: 1em; }
     #rotate { display: none; }
     @media (orientation: landscape) and (pointer:coarse) and (max-height:600px) {
@@ -67,6 +67,7 @@
       <div id="rail"><div id="fill"></div></div>
       <p id="status" role="status">Загрузка…</p>
       <button id="again" hidden>Попробовать снова</button>
+      <button id="report-error" hidden>Сохранить отчёт</button>
     </div>
   </main>
   <div id="rotate">Поверните телефон вертикально</div>
@@ -78,7 +79,7 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/d678df8b605f/Web.loader.js","data":"./Build/d678df8b605f/Web.data.unityweb","framework":"./Build/d678df8b605f/Web.framework.js.unityweb","wasm":"./Build/d678df8b605f/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/6b5025286b5e/Web.loader.js","data":"./Build/6b5025286b5e/Web.data.unityweb","framework":"./Build/6b5025286b5e/Web.framework.js.unityweb","wasm":"./Build/6b5025286b5e/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
     const safe = document.getElementById('safe');
@@ -106,6 +107,61 @@
     window.visualViewport?.addEventListener('resize',updateInsets);
     updateInsets();
 
+    // In-memory breadcrumbs survive a lost WebGL context, even when the
+    // player can no longer open the pause menu. No upload or tracking.
+    const trail = [];
+    const reportError = document.getElementById('report-error');
+    let sharing = false;
+    canvas.buoysNote = line => {
+      if (trail.length >= 64) trail.shift();
+      trail.push(line);
+    };
+    addEventListener('error', e => canvas.buoysNote('Browser error at '+(e.lineno||0)+':'+(e.colno||0)));
+    addEventListener('unhandledrejection', () => canvas.buoysNote('Unhandled promise rejection'));
+    canvas.buoysReport = async (content, heapBytes) => {
+      if (sharing) return;
+      const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      const system = navigator.userAgent.match(/(?:CPU (?:iPhone )?OS |Android |Version\/)([\d._]+)/);
+      const platform = /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'iOS' :
+        /Android/.test(navigator.userAgent) ? 'Android' : 'desktop';
+      let memory = 'n/a';
+      try {
+        if (typeof player?.GetMemoryInfo==='function') memory=JSON.stringify(player.GetMemoryInfo());
+      } catch (_) { /* Context may have been lost. Keep the rest of the report. */ }
+      const meta = [
+        'Build 6b5025286b5e | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
+        'Viewport '+innerWidth+'x'+innerHeight+' DPR '+devicePixelRatio+
+        ' buffer '+canvas.width+'x'+canvas.height+' | online '+navigator.onLine,
+        'WebAssembly heap '+(heapBytes||'n/a')+' bytes | Memory '+memory
+      ];
+      const lines = [content,meta.join('\n'),'Last browser events',...trail.filter(x=>!content.includes(x))];
+      const name = 'Buoys-'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt';
+      const file = new File([lines.join('\n')+'\n'],name,{type:'text/plain'});
+      const data = {files:[file]};
+      function download() {
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(file);
+        link.href=url;
+        link.download=name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+      }
+      try {
+        sharing=true;
+        const touch = platform!=='desktop' || navigator.maxTouchPoints>0;
+        if (touch && navigator.share && navigator.canShare?.(data)) await navigator.share(data);
+        else download();
+      } catch (error) {
+        // Cancelling the share sheet must not leave an unwanted download.
+        if (error?.name!=='AbortError') download();
+      } finally {
+        sharing=false;
+      }
+    };
+    reportError.onclick = () => canvas.buoysReport('City on Buoys / browser failure\n'+label.textContent);
+
     function panic(message, error) {
       if (failed) return;
       failed = true;
@@ -115,6 +171,7 @@
       document.getElementById('rail').hidden = true;
       label.textContent = message;
       retry.hidden = false;
+      reportError.hidden = false;
     }
     retry.onclick = () => location.reload();
     canvas.addEventListener('contextmenu', event => event.preventDefault());
@@ -156,7 +213,7 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2, 930 / Math.max(1, canvas.clientWidth));
       const config = { dataUrl:urls.data, frameworkUrl:urls.framework, codeUrl:urls.wasm,
         streamingAssetsUrl:'./StreamingAssets', productName:'City on Buoys', companyName:'Pantheon Studio',
-        productVersion:'0.1.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
+        productVersion:'0.2.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
         showBanner:(message,type) => {
           if(type === 'error') panic('Игра не запустилась. Закройте другие вкладки и попробуйте снова.',message);
           else console.warn(message);
@@ -174,7 +231,7 @@
           canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
         });
       }
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:d678df8b605f')).catch(()=>{});
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:6b5025286b5e')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';
