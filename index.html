@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="48bddbbfa024">
+  <meta name="release" content="4be910ca2cc2">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -49,6 +49,9 @@
     #status { color: #d2e7dd; font-size: clamp(14px,2.1vh,18px); min-height: 1.55em; margin: 0 5%; }
     #again, #report-error { color: #102f3a; background: #fff2d6; font: inherit; font-weight: 600; min-height: 48px;
       border: 0; padding: .7em 1.6em; margin-top: 1em; }
+    #cover.failed img { width:min(50%,30dvh); }
+    #cover.failed { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    #cover.failed #report-error { background:transparent; color:#fff2d6; border:1px solid #63878a; margin-top:10px; }
     #rotate { display: none; }
     @media (orientation: landscape) and (pointer:coarse) and (max-height:600px) {
       #rotate { display: grid; position: fixed; inset: 0; background: #102f3a;
@@ -79,7 +82,7 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/48bddbbfa024/Web.loader.js","data":"./Build/48bddbbfa024/Web.data.unityweb","framework":"./Build/48bddbbfa024/Web.framework.js.unityweb","wasm":"./Build/48bddbbfa024/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/4be910ca2cc2/Web.loader.js","data":"./Build/4be910ca2cc2/Web.data.unityweb","framework":"./Build/4be910ca2cc2/Web.framework.js.unityweb","wasm":"./Build/4be910ca2cc2/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
     const safe = document.getElementById('safe');
@@ -126,6 +129,72 @@
     // player can no longer open the pause menu. No upload or tracking.
     const trail = [];
     const reportError = document.getElementById('report-error');
+    // A single session. Keep only allowlisted asset names and status codes.
+    // Never retain request URLs, cookies, response bodies or exception text.
+    const startTime=performance.now(), assets={"loader":110582,"data":15262041,"framework":65946,"wasm":6009066};
+    const resources=new Map(Object.entries(urls).map(([key,url])=>[new URL(url,location.href).href,key]));
+    const startup={phase:'check',reason:'none',progress:0,worker:'absent',files:{}};
+    const spent=()=>Math.round(performance.now()-startTime);
+    let lastProgress=startTime,watch;
+    function phase(value){
+      if(failed)return;
+      startup.phase=value;
+      lastProgress=performance.now();
+    }
+    function mark(key,status){
+      if(!failed)startup.files[key]=status+' at '+spent()+'ms';
+    }
+    function summary(){
+      return ['Launch '+startup.phase+' | '+startup.reason+' | '+startup.progress+'% | '+(startup.at??spent())+'ms | worker '+startup.worker,
+        ...Object.keys(urls).map(key=>'Resource '+key+' '+(startup.files[key]||'pending'))].join('\n');
+    }
+    const originalFetch=window.fetch;
+    async function loadFile(input,opts){
+      let key;
+      try{key=resources.get(new URL(input instanceof Request?input.url:input,location.href).href)}catch(_){}
+      if(!key)return originalFetch.call(window,input,opts);
+      mark(key,'requested');
+      let r;
+      try{r=await originalFetch.call(window,input,opts)}
+      catch(e){
+        mark(key,'network');
+        panic(navigator.onLine?'Не удалось скачать игру. Повторите загрузку.':'Для первой загрузки подключитесь к интернету.','network-'+key);
+        throw e;
+      }
+      const len=Number(r.headers.get('content-length'));
+      const wrongType=/^text\/html/i.test(r.headers.get('content-type')||'');
+      const wrongLength=len>0 && !r.headers.has('content-encoding') && len!==assets[key];
+      mark(key,'HTTP '+r.status+(wrongType?' html':wrongLength?' unexpected-length':''));
+      if(r.status!==200 || wrongLength || wrongType){
+        panic('Не удалось скачать игру целиком. Повторите загрузку.','response-'+key);
+        throw Error('Invalid game asset');
+      }
+      return r;
+    }
+    function stopWatch(){
+      clearInterval(watch);
+      if(window.fetch===loadFile)window.fetch=originalFetch;
+    }
+    function reasonFor(e){
+      const text=String(e?.message||e||'');
+      if(/out of memory|memory access out of bounds|allocat|OOM/i.test(text))return 'memory';
+      if(/decompress|gzip|brotli/i.test(text))return 'compression';
+      if(/network|fetch|download/i.test(text))return 'network';
+      if(/webgl|gpu.*context/i.test(text))return 'graphics';
+      if(/wasm|webassembly/i.test(text))return 'wasm';
+      if(/indexeddb|idbfs|quota/i.test(text))return 'storage';
+      return 'runtime';
+    }
+    // The Unity loader can stop before its ready promise resolves. Never
+    // count time in a background tab against a slow download.
+    document.addEventListener('visibilitychange',()=>{lastProgress=performance.now()});
+    function observeLaunch(){
+      window.fetch=loadFile;
+      watch=setInterval(()=>{
+        if(!document.hidden && performance.now()-lastProgress>90000)
+          panic('Загрузка остановилась. Проверьте подключение и попробуйте снова.','no-progress');
+      },2500);
+    }
     let sharing = false;
     canvas.buoysNote = line => {
       if (trail.length >= 64) trail.shift();
@@ -144,12 +213,13 @@
         if (typeof player?.GetMemoryInfo==='function') memory=JSON.stringify(player.GetMemoryInfo());
       } catch (_) { /* Context may have been lost. Keep the rest of the report. */ }
       const meta = [
-        'Build 48bddbbfa024 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
+        'Build 4be910ca2cc2 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
         'Viewport '+innerWidth+'x'+innerHeight+' DPR '+devicePixelRatio+
         ' buffer '+canvas.width+'x'+canvas.height+' | online '+navigator.onLine,
         'Output '+(canvas.buoysOutput||'safe')+' k='+(canvas.buoysK||1).toFixed(6)+
         ' | native requested '+nativeRequested,
-        'WebAssembly heap '+(heapBytes||'n/a')+' bytes | Memory '+memory
+        'WebAssembly heap '+(heapBytes||'n/a')+' bytes | Memory '+memory,
+        summary()
       ];
       const lines = [content,meta.join('\n'),'Last browser events',...trail.filter(x=>!content.includes(x))];
       const name = 'Buoys-'+new Date().toISOString().replace(/[:.]/g,'-')+'.txt';
@@ -179,10 +249,14 @@
     };
     reportError.onclick = () => canvas.buoysReport('City on Buoys / browser failure\n'+label.textContent);
 
-    function panic(message, error) {
+    function panic(message, reason='runtime') {
       if (failed) return;
+      startup.at=spent();
+      startup.reason=reason;
       failed = true;
-      console.error('[Buoys]',message,error || '');
+      stopWatch();
+      console.error('[Buoys]',message,reason);
+      cover.classList.add('failed');
       cover.hidden = false;
       cover.classList.remove('ready');
       document.getElementById('rail').hidden = true;
@@ -192,7 +266,7 @@
     }
     retry.onclick = () => location.reload();
     canvas.addEventListener('contextmenu', event => event.preventDefault());
-    canvas.addEventListener('webglcontextlost', () => panic('Графика приостановлена. Откройте игру заново.'));
+    canvas.addEventListener('webglcontextlost', () => panic('Графика приостановлена. Откройте игру заново.','context-lost'));
     function visibility(event) {
       const next = document.hidden || sideways.matches || (event && event.type === 'pagehide') || false;
       if (!player || suspended === next) return;
@@ -207,10 +281,12 @@
     async function offline() {
       if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
       // Registration is best-effort. A browser with storage disabled can play online.
+      startup.worker='starting';
       await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
       await navigator.serviceWorker.ready;
       if (!navigator.serviceWorker.controller) await new Promise(resolve =>
         navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+      startup.worker='active';
     }
     // Web Audio belongs to the game. Respect other players and the device's silent switch.
     function ambientAudio() {
@@ -222,34 +298,48 @@
     window.addEventListener('pageshow',e => { if (e.persisted) ambientAudio(); });
     async function boot() {
       if (!window.WebAssembly || !window.WebGL2RenderingContext) {
-        panic('Для игры нужен браузер с WebGL 2. Обновите Safari и попробуйте снова.');
+        panic('Для игры нужен браузер с WebGL 2. Обновите Safari и попробуйте снова.','capability');
         return;
       }
-      const registered = offline().catch(e=>console.warn('Offline cache unavailable', e));
+      observeLaunch();
+      phase('cache');
+      const registered = offline().catch(()=>{startup.worker='unavailable'});
       await Promise.race([registered,
         new Promise(resolve => setTimeout(resolve,2200))]);
+      phase('loader');
       const script = document.createElement('script');
       script.src = urls.loader;
       await new Promise((resolve,reject) => {
-        script.onload = resolve;
-        script.onerror = reject;
+        script.onload = () => {mark('loader','loaded');resolve()};
+        script.onerror = () => {
+          const code=performance.getEntriesByName?.(script.src)?.at(-1)?.responseStatus;
+          mark('loader',code?'HTTP '+code:'failed');
+          panic('Не удалось загрузить игру. Проверьте подключение и попробуйте снова.','loader');
+          reject(Error('Loader unavailable'));
+        };
         document.body.appendChild(script);
       });
+      phase('download');
       const dpr = outputDensity();
       const config = { dataUrl:urls.data, frameworkUrl:urls.framework, codeUrl:urls.wasm,
         streamingAssetsUrl:'./StreamingAssets', productName:'City on Buoys', companyName:'Pantheon Studio',
-        productVersion:'0.2.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
+        productVersion:'0.4.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
         showBanner:(message,type) => {
-          if(type === 'error') panic('Игра не запустилась. Закройте другие вкладки и попробуйте снова.',message);
+          if(type === 'error') panic('Игра не запустилась. Закройте другие вкладки и попробуйте снова.',reasonFor(message));
           else console.warn(message);
         }
       };
       ambientAudio();
       player = await createUnityInstance(canvas, config, p => {
+        if(failed)return;
+        if(p>startup.progress/100)lastProgress=performance.now();
+        startup.progress=Math.floor(p*100);
+        if(p>.91)phase('initialization');
         fill.style.transform = 'scaleX('+Math.max(.02,p)+')';
         label.textContent = p > .91 ? 'Готовим причал…' : 'Загрузка · '+Math.floor(p*100)+'%';
       });
       if (failed) return;
+      phase('pier');
       if (!canvas.hasAttribute('data-playing')) {
         label.textContent = 'Готовим причал…';
         await new Promise((resolve,reject) => {
@@ -257,7 +347,11 @@
           canvas.addEventListener('buoysready', () => { clearTimeout(timer); resolve(); }, { once:true });
         });
       }
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:48bddbbfa024')).catch(()=>{});
+      if(failed)return;
+      stopWatch();
+      phase('ready');
+      startup.at=spent();
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:4be910ca2cc2')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';
@@ -268,7 +362,7 @@
       }));
     }
     boot().catch(e => panic(navigator.onLine ? 'Загрузка прервалась. Попробуйте ещё раз.' :
-      'Для первой загрузки подключитесь к интернету.', e));
+      'Для первой загрузки подключитесь к интернету.', e?.message==='Game not ready'?'pier-timeout':reasonFor(e)));
   </script>
 </body>
 </html>
