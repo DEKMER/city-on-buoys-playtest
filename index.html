@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102f3a">
-  <meta name="release" content="4be910ca2cc2">
+  <meta name="release" content="425496298247">
   <meta name="color-scheme" content="dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -82,7 +82,7 @@
     const label = document.getElementById('status');
     const retry = document.getElementById('again');
     const fill = document.getElementById('fill');
-    const urls = {"loader":"./Build/4be910ca2cc2/Web.loader.js","data":"./Build/4be910ca2cc2/Web.data.unityweb","framework":"./Build/4be910ca2cc2/Web.framework.js.unityweb","wasm":"./Build/4be910ca2cc2/Web.wasm.unityweb"};
+    const urls = {"loader":"./Build/425496298247/Web.loader.js","data":"./Build/425496298247/Web.data.unityweb","framework":"./Build/425496298247/Web.framework.js.unityweb","wasm":"./Build/425496298247/Web.wasm.unityweb"};
     const sideways = matchMedia('(orientation: landscape) and (pointer:coarse) and (max-height:600px)');
     let player, suspended = false, failed = false;
     const safe = document.getElementById('safe');
@@ -131,7 +131,7 @@
     const reportError = document.getElementById('report-error');
     // A single session. Keep only allowlisted asset names and status codes.
     // Never retain request URLs, cookies, response bodies or exception text.
-    const startTime=performance.now(), assets={"loader":110582,"data":15262041,"framework":65946,"wasm":6009066};
+    const startTime=performance.now(), assets={"loader":110582,"data":15391519,"framework":65946,"wasm":6053016};
     const resources=new Map(Object.entries(urls).map(([key,url])=>[new URL(url,location.href).href,key]));
     const startup={phase:'check',reason:'none',progress:0,worker:'absent',files:{}};
     const spent=()=>Math.round(performance.now()-startTime);
@@ -213,7 +213,7 @@
         if (typeof player?.GetMemoryInfo==='function') memory=JSON.stringify(player.GetMemoryInfo());
       } catch (_) { /* Context may have been lost. Keep the rest of the report. */ }
       const meta = [
-        'Build 4be910ca2cc2 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
+        'Build 425496298247 | '+(standalone?'app':'browser')+' | '+platform+' '+(system?.[1]||''),
         'Viewport '+innerWidth+'x'+innerHeight+' DPR '+devicePixelRatio+
         ' buffer '+canvas.width+'x'+canvas.height+' | online '+navigator.onLine,
         'Output '+(canvas.buoysOutput||'safe')+' k='+(canvas.buoysK||1).toFixed(6)+
@@ -323,7 +323,7 @@
       const dpr = outputDensity();
       const config = { dataUrl:urls.data, frameworkUrl:urls.framework, codeUrl:urls.wasm,
         streamingAssetsUrl:'./StreamingAssets', productName:'City on Buoys', companyName:'Pantheon Studio',
-        productVersion:'0.4.0', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
+        productVersion:'0.4.1', devicePixelRatio:dpr, autoSyncPersistentDataPath:true,
         showBanner:(message,type) => {
           if(type === 'error') panic('Игра не запустилась. Закройте другие вкладки и попробуйте снова.',reasonFor(message));
           else console.warn(message);
@@ -351,7 +351,7 @@
       stopWatch();
       phase('ready');
       startup.at=spent();
-      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:4be910ca2cc2')).catch(()=>{});
+      registered.then(()=>navigator.serviceWorker?.controller?.postMessage('complete:425496298247')).catch(()=>{});
       visibility();
       canvas.focus({preventScroll:true});
       document.documentElement.dataset.loaded = '1';

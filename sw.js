@@ -1,10 +1,10 @@
 'use strict';
 const scope=self.registration.scope;
 const prefix='buoys.'+new URL(scope).pathname+'.';
-const version=prefix+'4be910ca2cc2';
+const version=prefix+'425496298247';
 const shell=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
-const content=["./Build/4be910ca2cc2/Web.loader.js","./Build/4be910ca2cc2/Web.data.unityweb","./Build/4be910ca2cc2/Web.framework.js.unityweb","./Build/4be910ca2cc2/Web.wasm.unityweb"];
-const lengths=[110582,15262041,65946,6009066];
+const content=["./Build/425496298247/Web.loader.js","./Build/425496298247/Web.data.unityweb","./Build/425496298247/Web.framework.js.unityweb","./Build/425496298247/Web.wasm.unityweb"];
+const lengths=[110582,15391519,65946,6053016];
 const sizes=new Map(content.map((file,i)=>[new URL(file,scope).href,lengths[i]]));
 // A host can send a 200 HTML error page or a partial response during deployment.
 // Never replace a complete working copy with those bytes.
@@ -34,7 +34,7 @@ self.addEventListener('install',event=>{
     await cache.addAll(shell.map(file=>new Request(new URL(file,scope),{cache:'reload'})));
     // Preserve a complete previous release if a later download is interrupted.
     const page=await cache.match(start);
-    if(!page || !(await page.text()).includes('content="4be910ca2cc2"')) throw Error('Incomplete release on host');
+    if(!page || !(await page.text()).includes('content="425496298247"')) throw Error('Incomplete release on host');
     if(self.registration.active) {
       await cache.addAll(content.map(file=>new URL(file,scope).href));
       if(!(await complete(cache))) throw Error('Incomplete player cache');
@@ -58,7 +58,7 @@ self.addEventListener('activate',event=>{
 });
 // Complete the initial cache if the game started before the worker was ready.
 self.addEventListener('message',event=>{
-  if(event.data!=='complete:4be910ca2cc2') return;
+  if(event.data!=='complete:425496298247') return;
   event.waitUntil((async()=>{
     const cache=await caches.open(version);
     for(const file of content) {
